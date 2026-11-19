@@ -491,7 +491,7 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
         print(f"\033[1mExtra   {FENCE}\033[0m \033[1;32m{format_td(diff)}\033[0m")
     if past > 0:
         print(
-            f"\033[1mAverage {FENCE}\033[0m {format_td_approx_nice(worked_closed / past)} / day",
+            f"\033[1mAverage {FENCE}\033[0m {format_td_approx_nice((worked_closed + vacations) / past)} / day",
             "(including today)" if today_session_is_closed else "",
         )
 
