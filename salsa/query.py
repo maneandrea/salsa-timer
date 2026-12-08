@@ -462,7 +462,9 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
                 else:
                     categories[current_category] += task.duration
             if current < today:
-                work_dict[session.start.date()] += session.duration
+                # Weekend days are not tracked in the daily chart, but still count towards totals
+                if current in work_dict:
+                    work_dict[current] += session.duration
                 worked_closed += session.duration
             elif current == today and session.end is not None:
                 # If today's session is closed, increase the past counter only once
