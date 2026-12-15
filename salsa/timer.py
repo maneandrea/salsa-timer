@@ -141,7 +141,7 @@ def salsa_edit(override_date: date | None, editor: str) -> None:
 
 def salsa_vacation(name: str, override_date: date | None) -> None:
     """Registers a vacation for this day so that it is not counted as a work day for the total hours target"""
-    if not is_stopped():
+    if not is_stopped(override_date):
         print("A session is already running. Stop it first.")
         return
     if override_date is None:

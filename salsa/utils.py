@@ -159,9 +159,9 @@ def get_group(entry_id: UUID) -> list[LogEntry]:
     return entries
 
 
-def is_stopped() -> bool:
+def is_stopped(override_date: date | None = None) -> bool:
     """Returns whether today's last event is STOP (True if there are no entries yet)."""
-    path = get_today_path()
+    path = get_today_path(override_date)
     data = load_data(path)
     if data and data[-1].event != EntryEvent.STOP:
         return False
