@@ -263,9 +263,13 @@ def format_td_approx_nice(delta: timedelta) -> str:
 def format_td_num(td: timedelta) -> str:
     """Formats a timedelta as HH:MM:SS."""
     total_sec = int(td.total_seconds())
-    hours, remainder = divmod(total_sec, 3600)
+    abs_total_sec = abs(total_sec)
+    hours, remainder = divmod(abs_total_sec, 3600)
     minutes, seconds = divmod(remainder, 60)
-    return f"{hours:02}:{minutes:02}:{seconds:02}"
+    if abs_total_sec == total_sec:
+        return f"{hours:02}:{minutes:02}:{seconds:02}"
+    else:
+        return f"-{hours:01}:{minutes:02}:{seconds:02}"
 
 
 def format_td_approx(td: timedelta) -> str:

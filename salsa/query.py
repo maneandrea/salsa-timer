@@ -241,14 +241,16 @@ def salsa_log(since: date | None = None, of: tuple[date, int] | None = None, det
 
         for i, sess_task in enumerate(sess.tasks):
             category = sess_task.task.category if sess_task.task.category else default_category
-            if len(category) > MAX_CAT_LEN:
-                category = category[: MAX_CAT_LEN - 1] + "…"
+            overfull = len(f"{i + 1:d}") - 1
+            current_cat_len = MAX_CAT_LEN - overfull
+            if len(category) > current_cat_len:
+                category = category[: current_cat_len - 1] + "…"
             if prev_category == category:
                 category = " " * (len(category) // 2) + "״"
             else:
                 prev_category = category
             tree = "└─" if i == len(sess.tasks) - 1 else "├─"
-            task_time_str = f"{tree} {i + 1:d}. \033[3m{category:<{MAX_CAT_LEN}}\033[0m\033[2m ─ {sess_task.end.strftime('%H:%M:%S') if sess_task.end else 'open…'}"
+            task_time_str = f"{tree} {i + 1:d}. \033[3m{category:<{current_cat_len}}\033[0m\033[2m ─ {sess_task.end.strftime('%H:%M:%S') if sess_task.end else 'open…'}"
             task_dur_str = format_td_num(sess_task.duration)
             display = sess_task.task.display()
             if len(display) > desc_len:
