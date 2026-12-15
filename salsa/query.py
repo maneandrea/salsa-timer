@@ -51,6 +51,18 @@ def _weekday(weekday: int) -> str:
     return {0: "Mon", 1: "Tue", 2: "Wed", 3: "Thu", 4: "Fri", 5: "Sat", 6: "Sun"}[weekday]
 
 
+def _is_weekend(day: date) -> bool:
+    """Tells whether a day is a Saturday or a Sunday.
+
+    Args:
+        day (date): Day to check.
+
+    Returns:
+        bool: True for Saturday and Sunday.
+    """
+    return day.weekday() >= 5
+
+
 def _duration_color(duration: timedelta) -> tuple[str, str]:
     """Colors in green entries over 9 hours and in red entries below 7 hours"""
     hours = duration.total_seconds() / 3600
@@ -431,7 +443,7 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
     today = datetime.today().date()
     for d in range(duration):
         current = start + timedelta(days=d)
-        if current.weekday() < 5:
+        if not _is_weekend(current):
             workdays += 1
             if current >= today:
                 futures += 1
@@ -445,6 +457,7 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
     today_session_is_closed = False
     vacations = timedelta(0)
     vacation_days = set()
+    weekend_worked = timedelta(0)
     for group in grouped.values():
         session = _compute_session(group)
         if session:
@@ -461,20 +474,23 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
                     categories[default_category] += task.duration
                 else:
                     categories[current_category] += task.duration
-            if current < today:
-                # Weekend days are not tracked in the daily chart, but still count towards totals
-                if current in work_dict:
-                    work_dict[current] += session.duration
-                worked_closed += session.duration
-            elif current == today and session.end is not None:
+            if _is_weekend(current):
+                weekend_worked += session.duration
+            is_closed = current < today or (current == today and session.end is not None)
+            if not is_closed:
+                continue
+            worked_closed += session.duration
+            if _is_weekend(current):
+                # Weekends have no target: they only count towards totals and are charted when worked
+                work_dict[current] = work_dict.get(current, timedelta(0)) + session.duration
+                continue
+            if current == today and current not in work_dict:
                 # If today's session is closed, increase the past counter only once
-                if current not in work_dict:
-                    work_dict[current] = timedelta(0)
-                    past += 1
-                    futures -= 1
-                    today_session_is_closed = True
-                work_dict[current] += session.duration
-                worked_closed += session.duration
+                work_dict[current] = timedelta(0)
+                past += 1
+                futures -= 1
+                today_session_is_closed = True
+            work_dict[current] += session.duration
 
     target = timedelta(hours=8 * workdays) - vacations
     diff = worked - target
@@ -485,7 +501,8 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
     rest_line = f" {start.isoformat()} — {end.isoformat()}"
     print(f"\033[1m{period_line}\033[0m{FENCE}{rest_line}")
     print(DASH * len(period_line) + CROSS_FENCE + DASH * len(rest_line))
-    print(f"\033[1mWorked  {FENCE}\033[0m", format_td(worked))
+    weekend_note = f"(incl. {format_td(weekend_worked)} on weekends)" if weekend_worked > timedelta(0) else ""
+    print(f"\033[1mWorked  {FENCE}\033[0m", format_td(worked), weekend_note)
     print(f"\033[1mTarget  {FENCE}\033[0m", format_td(target))
     if diff < timedelta(0):
         print(f"\033[1mMissing {FENCE}\033[0m \033[1;31m{format_td(-diff)}\033[0m")
@@ -512,11 +529,12 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
     print(DASH * len(period_line) + DASH + DASH * len(rest_line))
     cumulative: dict[date, timedelta] = {}
     accumulator = timedelta(hours=8)
-    for day, dur in work_dict.items():
-        if day not in vacation_days:
-            accumulator += dur - timedelta(hours=8)
-        else:
+    for day in sorted(work_dict):
+        dur = work_dict[day]
+        if day in vacation_days or _is_weekend(day):
             accumulator += dur
+        else:
+            accumulator += dur - timedelta(hours=8)
         cumulative[day] = copy(accumulator)
 
     _plot_work(work_dict, cumulative)
@@ -542,7 +560,8 @@ def _plot_work(work_dict: dict[date, timedelta], cumulative: dict[date, timedelt
 
     green = plt.marker("full", plt.pixel(foreground="green"))
     red = plt.marker("full", plt.pixel(foreground="red"))
-    bar_markers = [green if h >= 7.9 else red for h in hours]
+    cyan = plt.marker("full", plt.pixel(foreground="cyan"))
+    bar_markers = [cyan if _is_weekend(day) else green if h >= 7.9 else red for day, h in zip(days, hours)]
 
     fig = plt.figure
     fig.clear()
@@ -560,7 +579,7 @@ def _plot_work(work_dict: dict[date, timedelta], cumulative: dict[date, timedelt
     balance_line.lines()
     fig.draw(balance_line)
     combined = fig.build()
-    _paint_under_line(bars_only, combined, line_color="blue", bar_colors=["green", "red"])
+    _paint_under_line(bars_only, combined, line_color="blue", bar_colors=["green", "red", "cyan"])
     combined.print()
 
 
