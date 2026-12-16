@@ -539,10 +539,10 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
             accumulator += dur - timedelta(hours=8)
         cumulative[day] = copy(accumulator)
 
-    _plot_work(work_dict, cumulative)
+    _plot_work(work_dict, cumulative, vacation_days)
 
 
-def _plot_work(work_dict: dict[date, timedelta], cumulative: dict[date, timedelta]) -> None:
+def _plot_work(work_dict: dict[date, timedelta], cumulative: dict[date, timedelta], vacation_days: set[date]) -> None:
     """Plots daily worked hours as bars and the cumulative balance against the 8 hour target as a line.
 
     Bars reaching the 8 hour target are green, the ones below it are red.
@@ -550,6 +550,7 @@ def _plot_work(work_dict: dict[date, timedelta], cumulative: dict[date, timedelt
     Args:
         work_dict (dict[date, timedelta]): Hours worked per day.
         cumulative (dict[date, timedelta]): Running balance against the target at each day.
+        vacation_days (set[date]): Days that were registered as vacations
     """
     days = sorted(work_dict)
     if not days:
@@ -563,7 +564,10 @@ def _plot_work(work_dict: dict[date, timedelta], cumulative: dict[date, timedelt
     green = plt.marker("full", plt.pixel(foreground="green"))
     red = plt.marker("full", plt.pixel(foreground="red"))
     cyan = plt.marker("full", plt.pixel(foreground="cyan"))
-    bar_markers = [cyan if _is_weekend(day) else green if h >= 7.9 else red for day, h in zip(days, hours)]
+    bar_markers = [
+        cyan if (day in vacation_days or _is_weekend(day)) else green if h >= 7.9 else red
+        for day, h in zip(days, hours)
+    ]
 
     fig = plt.figure
     fig.clear()
