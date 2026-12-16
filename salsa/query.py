@@ -457,14 +457,12 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
     worked = timedelta(0)
     worked_closed = timedelta(0)
     today_session_is_closed = False
-    vacations = timedelta(0)
-    vacation_days = set()
+    vacation_days: set[date] = set()
     weekend_worked = timedelta(0)
     for group in grouped.values():
         session = _compute_session(group)
         if session:
             if session.vacation:
-                vacations += timedelta(hours=8)
                 vacation_days.add(session.start.date())
                 continue
 
@@ -494,6 +492,15 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
                 today_session_is_closed = True
             work_dict[current] += session.duration
 
+    # Vacations only offset the target on workdays, and only past ones have already been "earned"
+    weekday_vacation_days = {day for day in vacation_days if not _is_weekend(day)}
+    # work_dict holds exactly the weekdays counted in `past` (plus worked weekends, already filtered out)
+    past_vacation_days = {day for day in weekday_vacation_days if day in work_dict}
+    future_vacation_count = len(weekday_vacation_days) - len(past_vacation_days)
+    vacations = timedelta(hours=8 * len(weekday_vacation_days))
+    past_vacations = timedelta(hours=8 * len(past_vacation_days))
+    remaining_workdays = futures - future_vacation_count
+
     target = timedelta(hours=8 * workdays) - vacations
     diff = worked - target
     diff_closed = worked_closed - target
@@ -512,12 +519,12 @@ def salsa_stats(of: tuple[date, int], until: date | None = None) -> None:
         print(f"\033[1mExtra   {FENCE}\033[0m \033[1;32m{format_td(diff)}\033[0m")
     if past > 0:
         print(
-            f"\033[1mAverage {FENCE}\033[0m {format_td_approx_nice((worked_closed + vacations) / past)} / day",
+            f"\033[1mAverage {FENCE}\033[0m {format_td_approx_nice((worked_closed + past_vacations) / past)} / day",
             "(including today)" if today_session_is_closed else "",
         )
 
-    if futures > 0 and diff_closed < timedelta(0):
-        print(f"\033[1mAim to  {FENCE}\033[0m {format_td_approx_nice(-diff_closed / futures)} / day")
+    if remaining_workdays > 0 and diff_closed < timedelta(0):
+        print(f"\033[1mAim to  {FENCE}\033[0m {format_td_approx_nice(-diff_closed / remaining_workdays)} / day")
 
     if len(categories) > 1:
         total = sum(categories.values(), timedelta(0))
